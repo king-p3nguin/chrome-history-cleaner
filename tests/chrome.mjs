@@ -138,11 +138,11 @@ async function start(profile, port, installed) {
 
   const findWorker = async () => (await targets('service_worker')).find(({ url }) => url === `chrome-extension://${id}/background.js`);
   /** background.js の中で fn を実行する。つないだままだと動き続けてしまうので、すぐに離れる */
-  async function runInWorker(fn) {
+  async function runInWorker(fn, ...args) {
     const worker = await attach((await findWorker()).targetId);
-    return worker.run(fn).finally(worker.detach);
+    return worker.run(fn, ...args).finally(worker.detach);
   }
-  const waitForWorker = () => until(() => runInWorker(() => chrome.history.onVisited.hasListeners()).catch(() => false), '拡張機能の起動');
+  const waitForWorker = () => until(() => runInWorker(() => chrome.storage.onChanged.hasListeners()).catch(() => false), '拡張機能の起動');
   // 動き出す前に開いたURLは控えられないので、待っておく
   await waitForWorker().catch(async error => { await dispose(); throw error; });
 

@@ -14,7 +14,8 @@ const $ = id => document.getElementById(id);
 
 let rules = [];
 let pages; // 履歴の全ページ。読み込みが終わるまでは undefined
-let readAt; // pages を読み込んだ時刻。そのあとに履歴が消えたら undefined
+let readAt; // pages を読み込み始めた時刻
+let removedAt = 0; // 最後に履歴が消えた時刻
 let draft; // 入力欄を読み取った結果
 let wantsPage = false; // 「このページだけ」を選んだか
 let doneHost; // 「このページだけ」で履歴を消したばかりのサイト
@@ -242,7 +243,8 @@ function purge(targets = []) {
     finish(error ?? (result ? describeResult(result) : INTERRUPTED));
   });
   port.onDisconnect.addListener(() => finish(INTERRUPTED));
-  port.postMessage({ rules: targets, known, since: readAt });
+  // pages を読み込み始めたあとに履歴が消えていたら、もう無いページまで数えてしまうので渡さない
+  port.postMessage({ rules: targets, ...(readAt > removedAt && { known, since: readAt }) });
 }
 
 // ---- 操作 ----
@@ -318,7 +320,7 @@ if (!saved.agreed) await askConsent(); // 履歴とタブのURLを読み取る�
 // 別の画面やアイコンのクリックで、開いたり消したりした分も数え直す
 chrome.history.onVisited.addListener(() => recountSoon());
 chrome.history.onVisitRemoved.addListener(() => {
-  readAt = undefined; // pages に、もう無いページが残っている。background.js は、自分が止まる前に消えた分を知らない
+  removedAt = Date.now();
   recountSoon();
 });
 document.onvisibilitychange = () => recountSoon(0); // 戻ってきたときは、待たずに数え直す

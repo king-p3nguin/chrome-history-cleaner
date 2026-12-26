@@ -9,16 +9,20 @@ const rules = [{ scope: 'host', host: 'target.test', port: '', path: '/', search
 /**
  * urls が入った、にせの履歴を用意する。本物と同じで、頼まれた順に1つずつ処理し、deleteUrl は実際に消える前に完了を返す。
  * about:blank などの、履歴に残らないURLについての問い合わせにだけは、順番を待たずに答える。URLに付いたユーザー名とパスワードは、記録しない。
- * hidden は一覧に出ないURL。notes は、登録サイトを開いたときに取る控え。canDelete が false を返すURLは、消してもまた現れる。
+ * hidden は一覧に出ないURL。notes は、登録サイトを開いたときに取る控え。saved は、保存してある登録サイト。canDelete が false を返すURLは、消してもまた現れる。
  * whileWriting は、消えたと知らせたあと、消えたことをディスクに書き込む間に呼ぶ。
  */
-function fakeHistory(urls, { hidden = [], notes = new Set(), canDelete = () => true, whileWriting = () => {} } = {}) {
+function fakeHistory(urls, { hidden = [], notes = new Set(), saved = { rules }, canDelete = () => true, whileWriting = () => {} } = {}) {
   const history = new Set([...urls, ...hidden]);
   let queue = Promise.resolve();
   const inTurn = work => { queue = queue.then(work); return queue; };
   const event = () => {
-    const listeners = [];
-    return { addListener: listener => listeners.push(listener), fire: details => listeners.forEach(listener => listener(details)) };
+    const listeners = new Set();
+    return {
+      addListener: listener => { listeners.add(listener); },
+      removeListener: listener => { listeners.delete(listener); },
+      fire: details => { for (const listener of listeners) listener(details); },
+    };
   };
   const onVisited = event();
   const onVisitRemoved = event();
@@ -40,7 +44,7 @@ function fakeHistory(urls, { hidden = [], notes = new Set(), canDelete = () => t
     storage: {
       onChanged: event(),
       local: {
-        get: async () => ({ rules }),
+        get: async () => ({ ...saved }),
         getKeys: async () => [...notes].map(url => `visited:${url}`),
         set: async items => { for (const key of Object.keys(items)) notes.add(key.replace('visited:', '')); },
         remove: async keys => { for (const key of keys) notes.delete(key.replace('visited:', '')); },
@@ -144,6 +148,26 @@ test('URLに付いたユーザー名とパスワードは、控えに残さな�
   await purge(rules);
   assert.deepEqual([...history], ['https://other.test/']);
   assert.deepEqual([...notes], []);
+});
+
+test('止まっていた background.js を動かした通知も、逃さずに控える', async () => {
+  const notes = new Set();
+  fakeHistory([], { notes });
+  chrome.history.onVisited.fire({ url: 'https://target.test/login' }); // 動き出してすぐに届く
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([...notes], ['https://target.test/login']);
+});
+
+test('動き出した直後に最初のサイトが登録されても、控えを取り始める', async () => {
+  const notes = new Set();
+  const saved = { rules: [] };
+  fakeHistory([], { notes, saved });
+  saved.rules = rules; // 「登録サイトはない」という答えが返ってくる前に、登録される
+  chrome.storage.onChanged.fire({ rules: { newValue: rules } });
+  await new Promise(resolve => setImmediate(resolve));
+  chrome.history.onVisited.fire({ url: 'https://target.test/login' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([...notes], ['https://target.test/login']);
 });
 
 test('控えを取り終わる前に消えたURLの控えは、残らない', async () => {

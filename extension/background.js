@@ -14,8 +14,7 @@ function showBadge(text, title = chrome.runtime.getManifest().name) {
 // 削除は1つずつ順に行う。前回の削除が途中で止められていると「…」が残っているので、まずそれを消す
 let latest = chrome.action.getBadgeText({}).then(text => { if (text === '…') showBadge(''); });
 
-let removedAt = 0; // 最後に履歴が消えた時刻
-chrome.history.onVisitRemoved.addListener(() => { removedAt = Date.now(); });
+let finishedAt = 0; // 最後に削除が終わった時刻
 
 function reportProgress(done, total) {
   for (const port of screens) port.postMessage({ done, total });
@@ -23,13 +22,13 @@ function reportProgress(done, total) {
 
 /**
  * 削除を実行する。続けて押されたときは、前の削除が終わってから次を始める。
- * 画面が読み込んだ一覧（known）は、そのあとに履歴が消えていたら使わない。もう無いページまで数えてしまう。
+ * 画面が読み込んだ一覧（known）は、そのあとに前の削除が終わっていたら使わない。もう無いページまで数えてしまう。
  */
 function run(rules, { known, since } = {}) {
   latest = latest.catch(() => {}).then(async () => {
     showBadge('…');
     try {
-      const result = await purge(rules, { ...(since > removedAt && { known, since }), onProgress: reportProgress });
+      const result = await purge(rules, { ...(since > finishedAt && { known, since }), onProgress: reportProgress });
       const count = result.removed > 999 ? '999+' : `${result.removed}`;
       showBadge(result.left ? '!' : count, describeResult(result));
       // 「!」は見落とさないよう、次の削除まで出しておく
@@ -38,6 +37,8 @@ function run(rules, { known, since } = {}) {
     } catch (error) {
       showBadge('!', describeError(error));
       throw error;
+    } finally {
+      finishedAt = Date.now();
     }
   });
   return latest;

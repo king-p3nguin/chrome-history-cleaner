@@ -5,7 +5,12 @@ import { launch, sleep, startSites, until } from './chrome.mjs';
 const site = (host, scope = 'host') => ({ scope, host, port: '', path: '/', search: '', hash: '' });
 const series = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 
-const register = (page, rules) => page.run(rules => chrome.storage.local.set({ rules }), rules);
+const isListening = chrome => chrome.runInWorker(() => chrome.history.onVisited.hasListeners() || chrome.history.onVisitRemoved.hasListeners());
+/** サイトを登録する。開かれたURLの控えは、登録サイトがあるときだけ取るので、その用意ができるのを待つ */
+const register = async (chrome, rules) => {
+  await chrome.runInWorker(rules => chrome.storage.local.set({ rules }), rules);
+  await until(async () => (await isListening(chrome)) === (rules.length > 0), '控えを取る用意');
+};
 const addUrls = (page, urls) => page.run(async urls => {
   await Promise.all(urls.map(url => chrome.history.addUrl({ url })));
   // 存在しないURLの削除は何も消さず、書き込みの確定だけを起こす。データベースを直接読む前に必要
@@ -63,12 +68,13 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     },
   }, async chrome => {
     const page = await chrome.openOptions();
+    await register(chrome, [site('second.test')]); // 登録サイトがないと、ページを開いていても background.js が30秒ほどで止まり、遅いパソコンでは次の登録に失敗する
     const tab = await chrome.open('about:blank');
     for (const url of ['http://target.test/', 'http://other.test/typed']) await tab.visit(url, 'typed');
     for (const url of ['http://www.target.test/denied', 'http://short.test/abc', 'http://other.test/embed', 'http://mail.target.test/',
       'http://nottarget.test/', 'http://search.test/?q=target.test', 'http://target.test.evil.test/']) await tab.visit(url);
     await addUrls(page, [...series(60, i => `https://www.target.test/item/${i}`), 'https://second.test/']);
-    await register(page, [site('target.test'), site('second.test')]);
+    await register(chrome, [site('target.test'), site('second.test')]);
     // 履歴画面に出ず、推測もできない転送元は、登録したあとに開いた分だけ消せる
     for (const url of ['http://www.target.test/login?code=1', 'http://taro:secret@www.target.test/to-other', 'http://www.target.test/js']) await tab.visit(url);
     await until(() => tab.run(() => location.pathname === '/after-js').catch(() => false), 'JavaScriptによる転送');
@@ -98,7 +104,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     },
   }, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('target.test')]);
+    await register(chrome, [site('target.test')]);
     const tab = await chrome.open('about:blank');
     await tab.visit('http://target.test/', 'typed');
     await tab.visit('http://www.target.test/login?code=1');
@@ -139,7 +145,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
 
   scenario('ポップアップで、今見ているサイトだけをその場で消せる', {}, async chrome => {
     const page = await chrome.openOptions({ newWindow: true }); // ウィンドウを取り違えたら気づけるように、2つ開いておく
-    await register(page, series(9, i => site(`site${i}.test`)));
+    await register(chrome, series(9, i => site(`site${i}.test`)));
     await addUrls(page, ['https://www.now.test/a', 'https://sub.now.test/', 'https://other.test/']);
     const url = 'http://taro:secret@www.now.test/article?id=7';
     await chrome.open(url);
@@ -182,8 +188,9 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     const isShown = (page, id) => page.run(id => document.getElementById(id).checkVisibility(), id);
     await until(() => isShown(popup, 'agree'), '同意の画面');
     assert.equal(await isShown(popup, 'app'), false);
+    assert.equal(await isListening(chrome), false, '開いたページのURLも、Chromeから受け取らない');
     const readScreen = () => popup.run(() => [document.getElementById('saved-count').textContent, document.getElementById('site').value]);
-    await register(popup, [site('now.test')]); // 履歴を読み取れば、件数が出る
+    await register(chrome, [site('now.test')]); // 履歴を読み取れば、件数が出る
     await addUrls(popup, ['http://now.test/2']);
     await popup.run(() => { document.dispatchEvent(new Event('visibilitychange')); });
     await sleep(700);
@@ -246,7 +253,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
 
   scenario('登録サイトが複数あっても、選んだサイトやページだけを消せる', {}, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('a.test'), site('b.test')]);
+    await register(chrome, [site('a.test'), site('b.test')]);
     const urls = ['https://a.test/1', 'https://b.test/1', 'https://c.test/', 'https://c.test/#inbox/1', 'https://c.test/#inbox/2',
       'https://c.test/?v=1', 'https://c.test/?v=2', 'https://c.test/x', 'https://c.test/x/1'];
     const tab = await chrome.open('about:blank');
@@ -319,7 +326,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
 
   scenario('ダブルクリックしても、押したものだけが動く', {}, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('a.test'), site('b.test'), site('c.test')]);
+    await register(chrome, [site('a.test'), site('b.test'), site('c.test')]);
     const urls = ['a', 'b', 'c'].flatMap(name => series(3, i => `https://${name}.test/${i}`));
     await addUrls(page, urls);
     await waitForTexts(page, '#saved-count', ['9件']);
@@ -362,7 +369,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     await chrome.clickIcon(url);
     page = await until(() => chrome.findPopup(), '登録サイトがないので、登録する画面が開く');
 
-    await register(page, [site('target.test')]);
+    await register(chrome, [site('target.test')]);
     await addUrls(page, [...series(12, i => `https://target.test/${i}`), 'https://other.test/']);
     await sleep(500);
     await chrome.runInWorker(() => {
@@ -379,7 +386,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     assert.deepEqual(await listHistory(page), [url, 'https://other.test/']);
     await waitForBadge(page, ''); // 件数は5秒で消える
 
-    await register(page, [site('target.test'), site('kept.test')]);
+    await register(chrome, [site('target.test'), site('kept.test')]);
     await addUrls(page, [...series(300, i => `https://target.test/${i}`), 'https://kept.test/']);
     await click(page, '#rules .danger');
     await waitForStatus(page, /\d+ \/ 300件/);
@@ -399,7 +406,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     let page = await chrome.openOptions();
     assert.equal(await page.run(() => chrome.runtime.id), 'ofnkoofdkcdobcbphklamanmpmddobio', '登録サイトは、このIDに結び付けて保存されている');
     await addUrls(page, ['https://old.test/', 'https://future.test/', 'https://other.test/']);
-    await register(page, [site('old.test'), site('future.test')]);
+    await register(chrome, [site('old.test'), site('future.test')]);
     await page.run(() => chrome.storage.local.set({ oneClick: true }));
     await chrome.quit();
     chrome.shiftHistory('https://old.test/', -10);
@@ -419,15 +426,22 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
 
   scenario('控えは、履歴から消えたときと、登録を解除したときに消える', {}, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('a.test'), site('b.test')]);
+    await register(chrome, [site('a.test'), site('b.test')]);
     const waitForNotes = urls => until(async () => (await readNotes(page)).join() === urls.join(), `控え: ${urls}`);
     await addUrls(page, ['https://a.test/1', 'https://a.test/2', 'https://b.test/', 'https://other.test/']);
     await waitForNotes(['https://a.test/1', 'https://a.test/2', 'https://b.test/']);
     await page.run(() => chrome.history.deleteUrl({ url: 'https://a.test/1' }));
     await waitForNotes(['https://a.test/2', 'https://b.test/']);
-    await register(page, [site('b.test')]);
+    await register(chrome, [site('b.test')]);
     await waitForNotes(['https://b.test/']);
+    await chrome.stopWorker();
+    await addUrls(page, ['https://b.test/2']); // background.js が止まっていても、動き出して控える
+    await waitForNotes(['https://b.test/', 'https://b.test/2']);
     await page.run(() => chrome.history.deleteAll());
+    await waitForNotes([]);
+    await addUrls(page, ['https://b.test/']);
+    await waitForNotes(['https://b.test/']);
+    await register(chrome, []); // 登録サイトがなくなると、控えも、URLの受け取りもやめる
     await waitForNotes([]);
     // 控えが溜まっても登録できなくならないよう、保存できる量の上限（ふつうは10MB）を外してある
     await page.run(() => chrome.storage.local.set({ test: 'x'.repeat(11e6) }));
@@ -435,7 +449,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
 
   scenario('削除している間に開かれた分も消える', { routes: { 'target.test/out': 'http://other.test/' } }, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('target.test')]);
+    await register(chrome, [site('target.test')]);
     const tab = await chrome.open('about:blank', { newWindow: true }); // 隠れた画面は後回しにされ、途中の表示を見逃すことがある
     await tab.visit('http://target.test/out'); // 別のサイトへ転送するので、履歴画面には出ない
     await click(page, '#purge-saved');
@@ -457,7 +471,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     const page = await chrome.openOptions();
     const tab = await chrome.open('about:blank', { newWindow: true });
     await tab.visit('http://target.test/', 'typed'); // 転送元は、履歴画面には出ない
-    await register(page, [site('target.test')]);
+    await register(chrome, [site('target.test')]);
     await addUrls(page, [...series(500, i => `https://target.test/${i}`), ...series(100, i => `https://other.test/${i}`)]);
     await click(page, '#purge-saved');
     assert.match(await waitForStatus(page, /\d{3} \/ 501件/), / [12]\d\d \//, 'まだ半分以上残っている');
@@ -474,7 +488,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
 
   scenario('ほかの画面で始めた削除も、進み具合と結果が分かる', {}, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('target.test')]);
+    await register(chrome, [site('target.test')]);
     const other = await chrome.openOptions({ newWindow: true });
     await addUrls(page, series(500, i => `https://target.test/${i}`));
     await waitForTexts(other, '#saved-count', ['500件']);
@@ -508,7 +522,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     await waitForStatus(page, /^300件を削除しました/);
     await waitForStatus(other, /^該当する履歴はありませんでした/); // ほかの画面で消した分まで、消したと言わない
 
-    // 隠れていた画面に戻ってすぐ、数え直す前に押しても同じ。background.js は、自分が止まる前に消えた分を知らない
+    // 隠れていた画面に戻ってすぐ、数え直す前に押しても同じ。ほかで消えた分には画面が自分で気づくので、background.js が止まっていても変わらない
     await addUrls(page, ['https://target.test/']);
     await waitForTexts(reopened, '#saved-count', ['1件']);
     await chrome.open('about:blank'); // reopened の手前に開く
@@ -518,11 +532,32 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     await chrome.stopWorker();
     await click(reopened, '#purge-saved');
     await waitForStatus(reopened, /^該当する履歴はありませんでした/);
+
+    // 画面が履歴を読み込んでいる間に、ほかで消えたときも同じ
+    await addUrls(page, ['https://target.test/']);
+    await page.run(async () => {
+      const { search } = chrome.history;
+      const reading = new Promise(resolve => {
+        chrome.history.search = async query => {
+          chrome.history.search = () => new Promise(() => {}); // 次の読み込みは、まだ終わらない
+          const items = await search.call(chrome.history, query);
+          await chrome.history.deleteUrl({ url: 'https://target.test/' });
+          await new Promise(resolve => setTimeout(resolve, 300)); // 消えたという通知が届く
+          setTimeout(resolve);
+          return items;
+        };
+      });
+      document.dispatchEvent(new Event('visibilitychange')); // 読み込みを始める
+      await reading;
+    });
+    await waitForTexts(page, '#saved-count', ['1件']);
+    await click(page, '#purge-saved');
+    await waitForStatus(page, /^該当する履歴はありませんでした/);
   });
 
   scenario('履歴が増え続けても、読み込みに失敗しても、溜めずに最後の分まで数え直す', {}, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('target.test')]);
+    await register(chrome, [site('target.test')]);
     await waitForTexts(page, '#saved-count', ['0件']);
     await page.run(() => { // 履歴がとても多く、読み込みに1秒かかるとき。1回目は失敗する
       const { search } = chrome.history;
@@ -551,7 +586,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
 
   scenario('削除が途中で止まったときと、消しきれないときは、そのことを伝える', {}, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('target.test')]);
+    await register(chrome, [site('target.test')]);
     await addUrls(page, series(300, i => `https://target.test/${i}`));
     const readHeight = () => page.run(() => document.getElementById('status').offsetHeight);
     const height = await readHeight();
@@ -582,7 +617,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     preferences: { history: { deleting_enabled: false } },
   }, async chrome => {
     const page = await chrome.openOptions();
-    await register(page, [site('target.test')]);
+    await register(chrome, [site('target.test')]);
     await page.run(async () => { await chrome.history.addUrl({ url: 'https://target.test/' }); await chrome.history.search({ text: '' }); });
     await click(page, '#purge-saved');
     await waitForStatus(page, /履歴の削除が禁止されています/);

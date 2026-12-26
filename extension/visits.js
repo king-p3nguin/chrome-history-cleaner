@@ -49,24 +49,45 @@ async function forgetRemoved(url) {
   await inTurn(() => remove(urls));
 }
 
+function onVisited(details) {
+  const url = withoutLogin(details.url); // 通知のURLには、名前とパスワードが付いたままのことがある
+  removed.delete(url); // また開かれたので、控えを残す
+  inTurn(async () => {
+    const { rules } = await chrome.storage.local.get({ rules: [] });
+    if (createMatcher(rules)(url)) await chrome.storage.local.set({ [PREFIX + url]: true });
+  });
+}
+
+function onVisitRemoved({ allHistory, urls }) {
+  if (allHistory) return forget(all => all);
+  if (urls.length && !removed.size) forgetRemoved(urls[0]); // 続けて消えた分は、まとめて消す
+  for (const url of urls) removed.add(url);
+}
+
+function setListening(isOn) {
+  const change = isOn ? 'addListener' : 'removeListener';
+  chrome.history.onVisited[change](onVisited);
+  chrome.history.onVisitRemoved[change](onVisitRemoved);
+}
+
+/**
+ * 開かれたURLと消えたURLの通知を、登録サイトがあるときだけChromeから受け取る。同意してもらう前は、登録サイトがない。
+ *
+ * background.js は、止まっていても、通知が届くと動き出す。すぐに受け取る用意をしないとその通知を逃すので、
+ * 登録サイトがあるかどうかは、用意をしてから調べる。
+ */
+async function listenIfNeeded() {
+  setListening(true);
+  const { rules } = await chrome.storage.local.get({ rules: [] });
+  setListening(rules.length > 0);
+}
+
+/** 控えを取り始める */
 export function trackVisits() {
-  chrome.history.onVisited.addListener(details => {
-    const url = withoutLogin(details.url); // 通知のURLには、名前とパスワードが付いたままのことがある
-    removed.delete(url); // また開かれたので、控えを残す
-    inTurn(async () => {
-      const { rules } = await chrome.storage.local.get({ rules: [] });
-      if (createMatcher(rules)(url)) await chrome.storage.local.set({ [PREFIX + url]: true });
-    });
-  });
-
-  chrome.history.onVisitRemoved.addListener(({ allHistory, urls }) => {
-    if (allHistory) return forget(all => all);
-    if (urls.length && !removed.size) forgetRemoved(urls[0]); // 続けて消えた分は、まとめて消す
-    for (const url of urls) removed.add(url);
-  });
-
+  listenIfNeeded();
   chrome.storage.onChanged.addListener(({ rules }) => {
     if (!rules) return;
+    listenIfNeeded();
     const isTarget = createMatcher(rules.newValue ?? []);
     forget(urls => urls.filter(url => !isTarget(url)));
   });
