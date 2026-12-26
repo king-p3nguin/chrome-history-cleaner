@@ -6,7 +6,7 @@
 
 - [デベロッパー登録](https://developer.chrome.com/docs/webstore/register)を済ませます。登録料（最初の1回だけ）と、Googleアカウントの2段階認証が必要です。登録したアカウントのメールアドレスは、あとから変えられません。
 - ダッシュボードの「アカウント」（Account）で、公開者の名前（Publisher name）と、連絡先のメールアドレス（Contact email）を設定します。どちらもストアのページで誰でも見られるので、普段のアドレスを見せたくないときは、確認のメールを受け取れる別のアドレスにします。取引業者（Trader）かどうかも申告します。取引業者とすると、住所と電話番号も公開されます。
-- プライバシーポリシーのページ <https://king-p3nguin.github.io/history-pinpoint-delete/> が開けるようにします。GitHubのリポジトリを公開（Public）にして、「Settings」→「Pages」で、「Source」を「Deploy from a branch」、「Branch」を `main` と `/docs` にして、「Save」を押します。開けないままだと、審査に通りません。
+- プライバシーポリシーのページ <https://king-p3nguin.github.io/chrome-history-deleter/> が開けるようにします。GitHubのリポジトリを公開（Public）にして、「Settings」→「Pages」で、「Source」を「Deploy from a branch」、「Branch」を `main` と `/docs` にして、「Save」を押します。開けないままだと、審査に通りません。
 
 ## 手順
 
@@ -52,8 +52,8 @@
 | ストア アイコン（Store icon） | `extension/icons/128.png` |
 | スクリーンショット（Screenshots） | `store/images/screenshot-1.png` から順に |
 | プロモーション タイル（小）（Small promo tile） | `store/images/promo.png` |
-| ホームページのURL（Homepage URL） | `https://github.com/king-p3nguin/history-pinpoint-delete` |
-| サポートのURL（Support URL） | `https://github.com/king-p3nguin/history-pinpoint-delete/issues` |
+| ホームページのURL（Homepage URL） | `https://github.com/king-p3nguin/chrome-history-deleter` |
+| サポートのURL（Support URL） | `https://github.com/king-p3nguin/chrome-history-deleter/issues` |
 | 成人向けのコンテンツ（Mature content） | なし |
 
 ## プライバシー（Privacy）
@@ -103,7 +103,7 @@ When the user clicks the icon, the extension reads the URL of the current tab an
 **プライバシーポリシーのURL（Privacy policy）**
 
 ```text
-https://king-p3nguin.github.io/history-pinpoint-delete/
+https://king-p3nguin.github.io/chrome-history-deleter/
 ```
 
 ## 配布（Distribution）
