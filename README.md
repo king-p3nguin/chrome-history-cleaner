@@ -88,3 +88,7 @@ Windows、Node.js 22.13以降、Chromeが必要です。Chromeは一時的なプ
 ```powershell
 node --test
 ```
+
+## ライセンス
+
+[MITライセンス](LICENSE)です。
