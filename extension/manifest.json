@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "履歴ピンポイント削除",
+  "version": "1.0.0",
+  "description": "登録したサイトの閲覧履歴だけをワンクリックで削除します。ほかのサイトの履歴には触れません。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAk8jCx8BtF4AWRRmc9gAulJOY4F0gSH8DR2DT5eJAq+gslQE3+khsqRO8Wqh0na298/B94vDqiPz7ck8ZrSY4iQELvC/y13+R+f7JUULWFOsbRX5O2Z9qLUN2VD0GvpKlMqYALL6GSN7q6qkl+Jx6oIRd2gtHJxHa/Kh5Jq+qlBQooXhaZfcSo8MvFJbPUxBUeZAZbbwxb5jQd5xO4cOYaQeWqWOlkowNHj2d5ZpamVSQ8AkGBodqiN9Pz2iFj9Ctlf+C6NQuWfqozc1c6rq9KF6MWv9A8CNdZaI678mvraTekmvifxVLJIUjhc1soE7sgHpyLrqWf49pWuAb5FMsUwIDAQAB",
+  "minimum_chrome_version": "130",
+  "permissions": ["history", "storage", "unlimitedStorage", "tabs"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+  },
+  "options_ui": { "page": "popup.html", "open_in_tab": true },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

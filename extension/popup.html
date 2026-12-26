@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>履歴ピンポイント削除</title>
+  <link rel="icon" href="icons/32.png">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <main>
+    <h1>履歴ピンポイント削除</h1>
+
+    <button type="button" id="purge-saved" class="danger main" disabled>
+      <span>登録サイトの履歴を削除</span>
+      <span id="saved-count"></span>
+    </button>
+    <p id="status" role="status"><span class="note">赤いボタンを押すと、確認なしですぐに消えます。
+消した履歴は元に戻せません。</span></p>
+
+    <section aria-labelledby="rules-title">
+      <h2 id="rules-title">登録サイト</h2>
+      <p id="empty" class="note" hidden>まだありません。下で登録したサイトの履歴は、上のボタン1つでまとめて消せます。</p>
+      <ul id="rules"></ul>
+    </section>
+
+    <form id="picker" novalidate>
+      <h2><label for="site">サイトを指定</label></h2>
+      <input id="site" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+        placeholder="example.com" aria-describedby="site-error">
+      <p id="site-error" role="alert"></p>
+      <div id="choice" hidden>
+        <div id="scopes" role="radiogroup" aria-label="消す範囲"></div>
+        <details id="preview">
+          <summary>対象のページを確認</summary>
+          <ol class="pages"></ol>
+        </details>
+      </div>
+      <div class="buttons">
+        <button type="submit" id="register">登録する</button>
+        <button type="button" id="purge-once" class="danger">今すぐ履歴を削除</button>
+      </div>
+    </form>
+
+    <label class="setting">
+      <input type="checkbox" id="one-click">
+      <span>
+        アイコンをクリックするだけで登録サイトの履歴を削除する
+        <small>この画面は、アイコンの右クリック →「オプション」で開けます。</small>
+      </span>
+    </label>
+  </main>
+</body>
+</html>
