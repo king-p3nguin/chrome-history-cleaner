@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "履歴ピンポイント削除",
+  "name": "Chrome History Cleaner",
   "version": "1.0.0",
   "description": "登録したサイトの閲覧履歴だけをワンクリックで削除します。ほかのサイトの履歴には触れません。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAk8jCx8BtF4AWRRmc9gAulJOY4F0gSH8DR2DT5eJAq+gslQE3+khsqRO8Wqh0na298/B94vDqiPz7ck8ZrSY4iQELvC/y13+R+f7JUULWFOsbRX5O2Z9qLUN2VD0GvpKlMqYALL6GSN7q6qkl+Jx6oIRd2gtHJxHa/Kh5Jq+qlBQooXhaZfcSo8MvFJbPUxBUeZAZbbwxb5jQd5xO4cOYaQeWqWOlkowNHj2d5ZpamVSQ8AkGBodqiN9Pz2iFj9Ctlf+C6NQuWfqozc1c6rq9KF6MWv9A8CNdZaI678mvraTekmvifxVLJIUjhc1soE7sgHpyLrqWf49pWuAb5FMsUwIDAQAB",

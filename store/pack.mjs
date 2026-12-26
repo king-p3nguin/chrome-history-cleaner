@@ -15,7 +15,7 @@ cpSync(path.join(here, '../extension'), copy, { recursive: true });
 const { key, ...manifest } = JSON.parse(readFileSync(path.join(copy, 'manifest.json'), 'utf8'));
 writeFileSync(path.join(copy, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
-const zip = path.resolve(folder, `chrome-history-deleter-${manifest.version}.zip`);
+const zip = path.resolve(folder, `chrome-history-cleaner-${manifest.version}.zip`);
 rmSync(zip, { force: true });
 execFileSync(TAR, ['-a', '-c', '-f', zip, '-C', copy, ...readdirSync(copy)]);
 rmSync(copy, { recursive: true });
