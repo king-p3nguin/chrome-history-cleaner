@@ -14,7 +14,7 @@ const EXTENSION = fileURLToPath(new URL('../extension', import.meta.url));
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** check が真になるまで待つ。パソコンが忙しいと何倍も遅くなるので、上限は長めにとる */
-export async function until(check, what, ms = 30000) {
+export async function until(check, what, ms = 120000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(30)) {
     // Chromeから答えが返ってこないこともあるので、check を待つ時間も区切る
     const value = await Promise.race([check(), new Promise(resolve => setTimeout(resolve, end - Date.now()).unref())]);

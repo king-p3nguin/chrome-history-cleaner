@@ -39,10 +39,14 @@ const waitForTexts = (page, selector, texts) =>
   until(async () => (await readTexts(page, selector)).join() === texts.join(), `${selector}: ${texts}`);
 const waitForBadge = (page, text) => until(() => page.run(async text => await chrome.action.getBadgeText({}) === text, text), `アイコンの表示: ${text}`);
 const readTitle = page => page.run(() => chrome.action.getTitle({})); // アイコンにマウスを乗せると出る文
-const waitForStatus = (page, pattern) => until(async () => {
-  const [text] = await readTexts(page, '#status');
-  return pattern.test(text) && text;
-}, pattern);
+const waitForStatus = async (page, pattern) => {
+  let text;
+  await until(async () => {
+    [text] = await readTexts(page, '#status');
+    return pattern.test(text);
+  }, pattern).catch(({ message }) => { throw new Error(`${message}（最後の表示: ${text}）`); });
+  return text;
+};
 
 /** 一時プロフィールのChromeを用意してテストを走らせ、必ず片付ける。agreed: false を渡すと、まだ同意していない状態から始める */
 const scenario = (name, options, body) => test(name, { timeout: 300000 }, async t => {
