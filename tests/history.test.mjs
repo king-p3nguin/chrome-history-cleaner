@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { describeError, describeResult, purge } from '../extension/history.js';
-import { forgetGone, trackVisits } from '../extension/visits.js';
+import { forgetGone, trackVisits, visitedUrls } from '../extension/visits.js';
 
 const rules = [{ scope: 'host', host: 'target.test', port: '', path: '/', search: '', hash: '' }];
 
@@ -180,8 +180,8 @@ test('控えを取り終わる前に消えたURLの控えは、残らない', as
   };
   for (const url of ['https://target.test/stays', 'https://target.test/login']) chrome.history.addUrl({ url });
   chrome.history.deleteUrl({ url: 'https://target.test/login' });
-  await new Promise(resolve => setTimeout(resolve, 100));
-  assert.deepEqual([...notes], ['https://target.test/stays']);
+  await new Promise(resolve => setImmediate(resolve)); // 通知が全部届く
+  assert.deepEqual(await visitedUrls(), ['https://target.test/stays']); // 順番に処理されるので、答えは、控えを取り終わってから来る
 });
 
 test('控えを消すのに時間がかかっても、その間にまた開かれた転送用のURLを見失わない', async () => {
@@ -201,7 +201,7 @@ test('控えを消すのに時間がかかっても、その間にまた開か�
   });
   await purge(rules);
   assert.deepEqual([...history], ['https://other.test/']);
-  assert.deepEqual([...notes], []);
+  assert.deepEqual(await visitedUrls(), []);
 });
 
 test('控えを1度読めなくても、もう一度押せば消える', async () => {
