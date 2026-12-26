@@ -2,12 +2,18 @@
 
 [デベロッパー ダッシュボード](https://chrome.google.com/webstore/devconsole)に入力する内容です。項目の名前は、実際の画面と少し違うことがあります。
 
+## はじめて提出する前に
+
+- [デベロッパー登録](https://developer.chrome.com/docs/webstore/register)を済ませます。登録料（最初の1回だけ）と、Googleアカウントの2段階認証が必要です。登録したアカウントのメールアドレスは、あとから変えられません。
+- ダッシュボードの「アカウント」（Account）で、公開者の名前（Publisher name）と、連絡先のメールアドレス（Contact email）を設定します。どちらもストアのページで誰でも見られるので、普段のアドレスを見せたくないときは、確認のメールを受け取れる別のアドレスにします。取引業者（Trader）かどうかも申告します。取引業者とすると、住所と電話番号も公開されます。
+- プライバシーポリシーのページ <https://king-p3nguin.github.io/history-pinpoint-delete/> が開けるようにします。GitHubのリポジトリを公開（Public）にして、「Settings」→「Pages」で、「Source」を「Deploy from a branch」、「Branch」を `main` と `/docs` にして、「Save」を押します。開けないままだと、審査に通りません。
+
 ## 手順
 
 1. `node store/pack.mjs` を実行します。`store` フォルダに、提出用のZIPができます。
 2. ダッシュボードで「新しいアイテム」（Add new item）を押し、ZIPをアップロードします。
 3. 下の内容を、それぞれのタブに入力します。
-4. 「審査のため送信」（Submit for Review）を押します。
+4. 「審査のため送信」（Submit for Review）を押します。審査は、数日から数週間かかります。
 
 更新するときは、`extension/manifest.json` の `version` を大きくしてからZIPを作り直し、同じアイテムにアップロードします。使うデータや目的が変わるときは、[プライバシーポリシー](../docs/index.html)と下の内容も直します。
 
@@ -20,6 +26,7 @@
 
 【できること】
 ・消したいサイトを登録しておき、まとめて削除する
+・履歴画面に出ない転送用のURLも、一緒に削除する（登録したあとに開いた分）
 ・登録せずに、今見ているサイトの分だけをその場で削除する
 ・消す範囲を選ぶ（サイト全体、サブドメインも含む、このURLから始まるページ、このページだけ）
 ・消えるページの件数と一覧を、先に確かめる
@@ -31,11 +38,11 @@
 【ご注意】
 ・ボタンを押すと、確認なしですぐに消えます。元には戻せません。
 ・1,000ページを消すのに、5〜10秒ほどかかります（パソコンの速さで変わります）。
-・Chromeの同期をオンにしていると、ほかの端末からも同じページが消えます。
+・Chromeの同期をオンにしていると、ほかの端末の履歴からも同じページが消えます。
 ・Googleアカウントの「マイ アクティビティ」など、サイトの側にある記録は消えません。Cookie、キャッシュ、ブックマーク、ダウンロードの一覧も残ります。
 
 【データの扱い】
-消すページを探すために、閲覧履歴と、今見ているページのURLを読み取ります。登録したサイトと、そのサイトで開いたURLの控えは、お使いのパソコンのChromeの中だけに保存します。外部には送信しません。最初に開いたときに、使うデータを表示して同意をお願いします。
+消すページを探すために、閲覧履歴と、今見ているページのURLを読み取ります。登録したサイトと、そのサイトで開いたURLの控えは、お使いのパソコンのChromeの中だけに保存します。控えは、転送用のURLも消すために使います。外部には送信しません。最初に開いたときに、使うデータを表示して同意をお願いします。
 ```
 
 | 項目 | 内容 |
@@ -61,10 +68,10 @@ Delete the browsing history of only the websites the user has chosen, leaving th
 
 **権限が必要な理由（Permission justification）**
 
-`history`: 消すページを探して、件数と一覧を表示し、1つずつ削除するため。
+`history`: 消すページを探して、件数と一覧を表示し、1つずつ削除するため。ページを開いたという通知と、履歴から消えたという通知も、登録したサイトがある間は控えを取るために、画面を開いている間は件数を数え直すために受け取る。
 
 ```text
-Deleting browsing history is the single purpose of this extension. It reads the history to find the pages that belong to the websites the user has chosen, shows the user how many there are and lists them, and deletes them one URL at a time with chrome.history.deleteUrl. It never uses deleteRange or deleteAll, so the history of other websites is not affected. All of this happens on the user's device.
+Deleting browsing history is the single purpose of this extension. It reads the history to find the pages that belong to the websites the user has chosen, shows the user how many there are and lists them, and deletes them one URL at a time with chrome.history.deleteUrl. It never uses deleteRange or deleteAll, so the history of other websites is not affected. While at least one website is registered, it also listens to chrome.history.onVisited and chrome.history.onVisitRemoved to keep the list of opened URLs described under "storage" up to date, because redirect URLs can only be learned at the moment they are opened. URLs that do not belong to a registered website are discarded at once and never stored. While the popup is open, it uses the same events to refresh the numbers it shows. All of this happens on the user's device.
 ```
 
 `storage`: 登録したサイト、設定、登録したサイトで開いたURLの控えを保存するため。
@@ -76,13 +83,13 @@ Stores the list of websites the user has registered, the user's settings, and th
 `unlimitedStorage`: 控えが10MBを超えても、登録や保存ができるようにするため。
 
 ```text
-The list of URLs opened on the registered websites grows until the user deletes the history. For users who visit those websites heavily, it can exceed the default 10 MB limit of chrome.storage.local. New URLs could then no longer be stored, and the user could no longer register websites.
+The list of URLs opened on the registered websites keeps each URL for as long as it stays in the history. For users who visit those websites heavily, the list can exceed the default 10 MB limit of chrome.storage.local. New URLs could then no longer be stored, and the user could no longer register websites.
 ```
 
 `tabs`: 画面を開いたときに、今見ているページのURLを入力欄に入れるため。`activeTab` では、読み込み中のページなどでURLを受け取れなかった。
 
 ```text
-When the user clicks the icon, the extension reads the URL of the current tab and fills it in the address box, so that the user can delete or register the website they are viewing with one more click. We tested activeTab instead, but it did not provide the URL when the page had not been painted yet, or when the URL contained a user name and password, so the box stayed empty. This permission is not used to read any other tab, and the extension never reads page content.
+When the user clicks the icon, the extension reads the URL of the current tab and puts it in the input field of its popup, so that the user can delete the history of the website they are viewing, or register that website, with one more click. We tested activeTab instead, but it did not provide the URL when the page had not been painted yet, or when the URL contained a user name and password, so the field stayed empty. This permission is not used to read any other tab, and the extension never reads page content.
 ```
 
 **リモートコード（Remote code）**: 使用していません（No）。
@@ -115,5 +122,5 @@ https://king-p3nguin.github.io/history-pinpoint-delete/
 No account is needed. The user interface is in Japanese.
 1. Open any website, click the extension's icon, and press the button to agree and start (同意して始める).
 2. The website is already filled in. Press 登録する to register it.
-3. Press the red button at the top to delete its history. The result shows how many pages were deleted and how many of other websites remain.
+3. Press the red button at the top to delete its history. The result shows how many pages were deleted and how many pages of other websites remain.
 ```

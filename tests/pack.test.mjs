@@ -19,6 +19,7 @@ test('提出用のZIPの中身は、manifest.json の key がないことだけ�
   const zip = execFileSync(process.execPath, [PACK, folder], { encoding: 'utf8' }).trim();
   const names = execFileSync(TAR, ['-t', '-f', zip], { encoding: 'utf8' }).trim().split(/\r?\n/).filter(name => !name.endsWith('/')).sort();
   assert.deepEqual(names, listFiles(EXTENSION));
+  assert.equal(readFileSync(zip).toString('latin1', 0, 2), 'PK'); // tar.exe は、ZIPでないものも同じように読めてしまう
 
   execFileSync(TAR, ['-x', '-f', zip, '-C', folder]);
   const readBoth = name => [folder, EXTENSION].map(place => readFileSync(path.join(place, name)));
