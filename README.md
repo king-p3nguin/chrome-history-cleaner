@@ -80,3 +80,5 @@ Windows、Node.js 22.13以降、Chromeが必要です。Chromeは一時的なプ
 ```powershell
 node --test
 ```
+
+変更をGitHubに送ると、GitHub Actionsでも同じテストが動きます。

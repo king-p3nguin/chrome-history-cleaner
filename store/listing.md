@@ -6,7 +6,7 @@
 
 - [デベロッパー登録](https://developer.chrome.com/docs/webstore/register)を済ませます。登録料（最初の1回だけ）と、Googleアカウントの2段階認証が必要です。登録したアカウントのメールアドレスは、あとから変えられません。
 - ダッシュボードの「アカウント」（Account）で、公開者の名前（Publisher name）と、連絡先のメールアドレス（Contact email）を設定します。どちらもストアのページで誰でも見られるので、普段のアドレスを見せたくないときは、確認のメールを受け取れる別のアドレスにします。取引業者（Trader）かどうかも申告します。取引業者とすると、住所と電話番号も公開されます。
-- プライバシーポリシーのページ <https://king-p3nguin.github.io/chrome-history-cleaner/> が開けるようにします。GitHubのリポジトリを公開（Public）にして、「Settings」→「Pages」で、「Source」を「Deploy from a branch」、「Branch」を `main` と `/docs` にして、「Save」を押します。開けないままだと、審査に通りません。
+- プライバシーポリシーのページ <https://king-p3nguin.github.io/chrome-history-cleaner/> が開けることを確かめます。このリポジトリの `docs` フォルダを、GitHub Pagesで公開したものです。開けないと、審査に通りません。
 
 ## 手順
 
@@ -15,7 +15,51 @@
 3. 下の内容を、それぞれのタブに入力します。
 4. 「審査のため送信」（Submit for Review）を押します。審査は、数日から数週間かかります。
 
-更新するときは、`extension/manifest.json` の `version` を大きくしてからZIPを作り直し、同じアイテムにアップロードします。使うデータや目的が変わるときは、[プライバシーポリシー](../docs/index.html)と下の内容も直します。
+## 更新するとき
+
+1. `extension/manifest.json` の `version` を大きくします。使うデータや目的が変わるときは、[プライバシーポリシー](../docs/index.html)と下の内容も直し、変えたところをダッシュボードにも入力します。GitHub Actionsが送るのは、ZIPだけです。
+2. コミットし、バージョンと同じ番号のタグを付けて、GitHubに送ります。
+
+   ```powershell
+   git tag v1.0.1
+   git push origin main v1.0.1
+   ```
+
+3. テストに通ると、GitHub Actionsが[Releases](https://github.com/king-p3nguin/chrome-history-cleaner/releases)に提出用のZIPを載せます。ダッシュボードで、同じアイテムにそのZIPをアップロードし、審査に出します。
+
+### ストアへの提出も自動にする
+
+一度だけ次の準備をすると、3のアップロードと提出もGitHub Actionsが行います。最初の提出だけは、手で済ませておく必要があります。パスワードや鍵は、GitHubに預けません。
+
+1. GitHub Actionsが使うアカウント（サービス アカウント）を、[Google Cloud CLI](https://cloud.google.com/sdk/docs/install) で作ります。1行目の `history-cleaner-1234` は、ほかの人と重ならない名前に変えます。
+
+   ```powershell
+   $project = "history-cleaner-1234"
+   gcloud projects create $project
+   gcloud config set project $project
+   gcloud services enable chromewebstore.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+   gcloud iam service-accounts create chrome-web-store
+   gcloud iam workload-identity-pools create github --location=global
+   gcloud iam workload-identity-pools providers create-oidc github --location=global --workload-identity-pool=github --issuer-uri="https://token.actions.githubusercontent.com" --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref" --attribute-condition="assertion.repository_id == '1512584655' && assertion.ref.startsWith('refs/tags/v')"
+   $number = gcloud projects describe $project --format="value(projectNumber)"
+   gcloud iam service-accounts add-iam-policy-binding "chrome-web-store@$project.iam.gserviceaccount.com" --role="roles/iam.workloadIdentityUser" --member="principalSet://iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/github/attribute.repository_id/1512584655"
+   "projects/$number/locations/global/workloadIdentityPools/github/providers/github"
+   "chrome-web-store@$project.iam.gserviceaccount.com"
+   ```
+
+   `1512584655` は、このリポジトリの番号です。このアカウントを使えるのは、このリポジトリに `v` で始まるタグを送ったときだけです。
+
+2. ダッシュボードの「アカウント」（Account）で、1の最後に表示されたメールアドレスを、サービス アカウントとして追加します。
+3. GitHubのリポジトリの「Settings」→「Secrets and variables」→「Actions」→「Variables」に、次の4つを登録します。
+
+   | 名前 | 値 |
+   |---|---|
+   | `CWS_PUBLISHER_ID` | ダッシュボードの「アカウント」にある、公開者のID（Publisher ID） |
+   | `CWS_ITEM_ID` | ストアのアイテムのID（アルファベット32文字） |
+   | `GOOGLE_PROVIDER` | 1の最後に表示された、`projects/` で始まる行 |
+   | `GOOGLE_SERVICE_ACCOUNT` | 2で追加したメールアドレス |
+
+提出に失敗したときは、GitHubの「Actions」の記録に、ストアからの返事が残ります。前の版がまだ審査中だったときは、審査が終わってから「Re-run failed jobs」を押すと、提出だけをやり直せます。
 
 ## ストアの掲載情報（Store listing）
 
