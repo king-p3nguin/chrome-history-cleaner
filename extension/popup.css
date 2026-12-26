@@ -25,7 +25,7 @@ main { padding: 12px 16px; }
 h1, h2, p, ul, ol { margin: 0; padding: 0; }
 /* ツールバーから開いたときは不要なので、読み上げ用にだけ残す */
 h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-p { word-break: auto-phrase; overflow-wrap: anywhere; }
+p, dd { word-break: auto-phrase; overflow-wrap: anywhere; }
 h2 { margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
 ul, ol { list-style: none; }
 section, form, .setting { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
@@ -68,6 +68,14 @@ button.main:hover:enabled { filter: brightness(1.1); }
 /* 文が変わっても下の行が動いて押し間違えないよう、いつも2行分の場所を空けておく */
 #status { min-height: 3em; margin-top: 6px; white-space: pre-line; }
 .site-name { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* 最初に開いたときの同意 */
+#consent h2 { font-size: 15px; color: inherit; }
+#consent dl { margin: 10px 0; }
+#consent dt { font-weight: 600; }
+#consent dd { margin: 0 0 8px; }
+#agree { width: 100%; min-height: 40px; margin: 12px 0 4px; border-color: transparent; background: var(--text); color: var(--surface); font-weight: 600; }
+#agree:hover { opacity: .9; }
 
 /* 登録サイト。ポップアップの高さの上限（600px）に収まるよう、4件目からはスクロールさせる */
 #rules { max-height: 138px; margin: 0 -6px; overflow-y: auto; scrollbar-width: thin; }

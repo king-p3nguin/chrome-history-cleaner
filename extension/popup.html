@@ -9,7 +9,21 @@
   <script type="module" src="popup.js"></script>
 </head>
 <body>
-  <main>
+  <main id="consent" hidden>
+    <h1>履歴ピンポイント削除</h1>
+    <h2>はじめにご確認ください</h2>
+    <p>この拡張機能は、次のデータを使います。</p>
+    <dl>
+      <dt>閲覧履歴と、今見ているページのURL</dt>
+      <dd>消すページを探して、件数や一覧を表示するために読み取ります。</dd>
+      <dt>登録したサイトと、そのサイトで開いたURLの控え</dt>
+      <dd>履歴画面に出ない転送用のURLも消せるように保存します。履歴から消えたURLは、控えからも消えます。</dd>
+    </dl>
+    <p>どちらも、このパソコンのChromeの中だけで使います。外部には送信しません。</p>
+    <button type="button" id="agree">同意して始める</button>
+  </main>
+
+  <main id="app">
     <h1>履歴ピンポイント削除</h1>
 
     <button type="button" id="purge-saved" class="danger main" disabled>

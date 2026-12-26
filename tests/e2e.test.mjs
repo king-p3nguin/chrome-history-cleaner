@@ -28,6 +28,8 @@ const type = (page, text, scope) => page.run((text, scope) => {
 }, text, scope);
 const readTexts = (page, selector) => page.run(selector => [...document.querySelectorAll(selector)].map(node => node.textContent), selector);
 const readScope = page => page.run(() => document.querySelector('#scopes input:checked').value);
+const readNotes = page => page.run(async () =>
+  (await chrome.storage.local.getKeys()).filter(key => key.startsWith('visited:')).map(key => key.slice('visited:'.length)).sort());
 const waitForTexts = (page, selector, texts) =>
   until(async () => (await readTexts(page, selector)).join() === texts.join(), `${selector}: ${texts}`);
 const waitForBadge = (page, text) => until(() => page.run(async text => await chrome.action.getBadgeText({}) === text, text), `アイコンの表示: ${text}`);
@@ -37,13 +39,15 @@ const waitForStatus = (page, pattern) => until(async () => {
   return pattern.test(text) && text;
 }, pattern);
 
-/** 一時プロフィールのChromeを用意してテストを走らせ、必ず片付ける */
+/** 一時プロフィールのChromeを用意してテストを走らせ、必ず片付ける。agreed: false を渡すと、まだ同意していない状態から始める */
 const scenario = (name, options, body) => test(name, { timeout: 300000 }, async t => {
   const sites = await startSites(options.routes);
   t.after(() => sites.close());
   const starting = launch({ port: sites.port, preferences: options.preferences });
   t.after(() => starting.then(chrome => chrome.dispose(), () => {})); // 起動の途中で時間切れになっても片付ける
-  await body(await starting);
+  const chrome = await starting;
+  if (options.agreed !== false) await chrome.runInWorker(() => chrome.storage.local.set({ agreed: true }));
+  await body(chrome);
 });
 
 describe('実際のChromeでの動作', { concurrency: 3 }, () => {
@@ -82,7 +86,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     const after = chrome.readDatabase();
     assert.deepEqual(after.filter(isTarget).map(row => row.url), []);
     assert.deepEqual(after, others);
-    await until(async () => (await page.run(() => chrome.storage.local.getKeys())).join() === 'rules', '控えも消える');
+    await until(async () => !(await readNotes(page)).length, '控えも消える');
   });
 
   scenario('アドレスバーの候補にも残らない', {
@@ -168,6 +172,30 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
       }, scrollY, n);
       assert.deepEqual(after, [before, before], `開いても閉じても、${n}行目はマウスの下から動かない`);
     }
+  });
+
+  scenario('同意してもらうまでは、履歴もタブのURLも読み取らない', { agreed: false }, async chrome => {
+    const url = 'http://www.now.test/';
+    await chrome.open(url);
+    await chrome.clickIcon(url);
+    const popup = await until(() => chrome.findPopup(), 'ポップアップ');
+    const isShown = (page, id) => page.run(id => document.getElementById(id).checkVisibility(), id);
+    await until(() => isShown(popup, 'agree'), '同意の画面');
+    assert.equal(await isShown(popup, 'app'), false);
+    const readScreen = () => popup.run(() => [document.getElementById('saved-count').textContent, document.getElementById('site').value]);
+    await register(popup, [site('now.test')]); // 履歴を読み取れば、件数が出る
+    await addUrls(popup, ['http://now.test/2']);
+    await popup.run(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await sleep(700);
+    assert.deepEqual(await readScreen(), ['…', '']);
+
+    await click(popup, '#agree');
+    await waitForTexts(popup, '#saved-count', ['2件']);
+    assert.deepEqual(await readScreen(), ['2件', url]);
+    assert.deepEqual([await isShown(popup, 'agree'), await isShown(popup, 'app')], [false, true]);
+    const page = await chrome.openOptions();
+    await waitForTexts(page, '#saved-count', ['2件']);
+    assert.equal(await isShown(page, 'agree'), false, '2回目からは出ない');
   });
 
   scenario('画面から登録・解除できる', {}, async chrome => {
@@ -392,10 +420,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
   scenario('控えは、履歴から消えたときと、登録を解除したときに消える', {}, async chrome => {
     const page = await chrome.openOptions();
     await register(page, [site('a.test'), site('b.test')]);
-    const waitForNotes = urls => until(async () => {
-      const keys = await page.run(() => chrome.storage.local.getKeys());
-      return keys.filter(key => key !== 'rules').sort().join() === urls.map(url => `visited:${url}`).join();
-    }, `控え: ${urls}`);
+    const waitForNotes = urls => until(async () => (await readNotes(page)).join() === urls.join(), `控え: ${urls}`);
     await addUrls(page, ['https://a.test/1', 'https://a.test/2', 'https://b.test/', 'https://other.test/']);
     await waitForNotes(['https://a.test/1', 'https://a.test/2', 'https://b.test/']);
     await page.run(() => chrome.history.deleteUrl({ url: 'https://a.test/1' }));
@@ -444,7 +469,7 @@ describe('実際のChromeでの動作', { concurrency: 3 }, () => {
     // 閉じる途中で消えたURLの控えは、次に起動したときに消す
     await chrome.restart();
     const reopened = await chrome.openOptions();
-    await until(async () => (await reopened.run(() => chrome.storage.local.getKeys())).join() === 'rules', '控えが消える');
+    await until(async () => !(await readNotes(reopened)).length, '控えが消える');
   });
 
   scenario('ほかの画面で始めた削除も、進み具合と結果が分かる', {}, async chrome => {

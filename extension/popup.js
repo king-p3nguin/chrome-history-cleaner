@@ -298,6 +298,23 @@ chrome.storage.onChanged.addListener(changes => {
   }
 });
 
+// ---- 起動 ----
+
+/** 最初に使うときに、何を読み取り、何を保存するかを伝えて、同意をもらう */
+async function askConsent() {
+  $('app').hidden = true;
+  $('consent').hidden = false;
+  await new Promise(resolve => { $('agree').onclick = resolve; });
+  chrome.storage.local.set({ agreed: true });
+  $('consent').hidden = true;
+  $('app').hidden = false;
+}
+
+const saved = await chrome.storage.local.get({ rules: [], oneClick: false, agreed: false });
+rules = saved.rules;
+$('one-click').checked = saved.oneClick;
+if (!saved.agreed) await askConsent(); // 履歴とタブのURLを読み取るのは、ここから先だけにする
+
 // 別の画面やアイコンのクリックで、開いたり消したりした分も数え直す
 chrome.history.onVisited.addListener(() => recountSoon());
 chrome.history.onVisitRemoved.addListener(() => {
@@ -306,15 +323,10 @@ chrome.history.onVisitRemoved.addListener(() => {
 });
 document.onvisibilitychange = () => recountSoon(0); // 戻ってきたときは、待たずに数え直す
 
-// ---- 起動 ----
-
-const [saved, [tab], ownTab] = await Promise.all([
-  chrome.storage.local.get({ rules: [], oneClick: false }),
+const [[tab], ownTab] = await Promise.all([
   chrome.tabs.query({ active: true, currentWindow: true }),
   chrome.tabs.getCurrent(),
 ]);
-rules = saved.rules;
-$('one-click').checked = saved.oneClick;
 // この画面をタブで開いているとき（ownTab）は、手前にある別のタブのURLを入れない
 if (!ownTab && /^https?:/.test(tab?.url)) {
   $('site').value = withoutLogin(tab.url);
