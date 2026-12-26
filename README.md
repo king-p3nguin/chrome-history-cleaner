@@ -1,4 +1,4 @@
-# Chrome History Cleaner
+# History Cleaner for Google Chrome™
 
 登録したサイトの閲覧履歴だけを、ワンクリックで消すChrome拡張機能です。ほかのサイトの履歴には触れません。
 

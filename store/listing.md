@@ -87,7 +87,11 @@
 
 【データの扱い】
 消すページを探すために、閲覧履歴と、今見ているページのURLを読み取ります。登録したサイトと、そのサイトで開いたURLの控えは、お使いのパソコンのChromeの中だけに保存します。控えは、転送用のURLも消すために使います。外部には送信しません。最初に開いたときに、使うデータを表示して同意をお願いします。
+
+Google Chrome is a trademark of Google LLC. Use of this trademark is subject to Google Permissions.
 ```
+
+最後の英語の文は、名前に「Google Chrome™」を使うときに必要な[商標の説明](https://developer.chrome.com/docs/webstore/branding)なので、消さずに残します。
 
 | 項目 | 内容 |
 |---|---|
