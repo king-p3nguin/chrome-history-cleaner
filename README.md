@@ -73,14 +73,6 @@ Chromeが異常終了した直後は、先に前回のタブを復元してか�
 
 使うのをやめるときは、フォルダを消す前に、`chrome://extensions` で「削除」を押してください。登録したサイトと控えも一緒に消えます。フォルダを消すだけでは、どちらもChromeの中に残ります。
 
-## Chromeウェブストアへの提出
-
-次のコマンドを実行すると、`store` フォルダに提出用のZIPができます。提出の手順と、入力する内容は [store/listing.md](store/listing.md) にあります。
-
-```powershell
-node store/pack.mjs
-```
-
 ## テスト
 
 Windows、Node.js 22.13以降、Chromeが必要です。Chromeは一時的なプロフィールで起動するので、普段の履歴には影響しません。`chrome.exe` が標準の場所にないときは、環境変数 `CHROME_PATH` で指定します。
